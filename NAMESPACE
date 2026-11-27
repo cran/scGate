@@ -14,21 +14,29 @@ export(test_my_model)
 import(Seurat)
 import(colorspace)
 import(ggplot2)
-importFrom(BiocParallel,MulticoreParam)
-importFrom(BiocParallel,SerialParam)
-importFrom(BiocParallel,bplapply)
+importFrom(BiocParallel,
+  MulticoreParam,
+  SerialParam,
+  bplapply
+)
 importFrom(Seurat,DimPlot)
-importFrom(UCell,AddModuleScore_UCell)
-importFrom(UCell,SmoothKNN)
-importFrom(dplyr,"%>%")
-importFrom(dplyr,bind_rows)
-importFrom(dplyr,distinct)
-importFrom(dplyr,left_join)
+importFrom(UCell,
+  AddModuleScore_UCell,
+  SmoothKNN
+)
+importFrom(dplyr,
+  "%>%",
+  bind_rows,
+  distinct,
+  left_join
+)
 importFrom(ggridges,geom_density_ridges)
 importFrom(methods,is)
 importFrom(patchwork,wrap_plots)
 importFrom(reshape2,melt)
 importFrom(stats,setNames)
-importFrom(utils,download.file)
-importFrom(utils,read.table)
-importFrom(utils,unzip)
+importFrom(utils,
+  download.file,
+  read.table,
+  unzip
+)

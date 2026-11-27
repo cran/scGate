@@ -2,7 +2,7 @@ Package: scGate
 Type: Package
 Title: Marker-Based Cell Type Purification for Single-Cell Sequencing
         Data
-Version: 1.7.2
+Version: 1.8.0
 Authors@R: c(
   person('Massimo', 'Andreatta',
     email = 'massimo.andreatta@unige.ch',
@@ -26,16 +26,16 @@ Depends: R (>= 4.3.0)
 Imports: Seurat (>= 4.0.0), UCell (>= 2.6.0), dplyr, stats, utils,
         methods, patchwork, ggridges, colorspace, reshape2, ggplot2,
         BiocParallel
-Suggests: ggparty, partykit, knitr, rmarkdown
+Suggests: knitr, rmarkdown
 VignetteBuilder: knitr
 URL: https://github.com/carmonalab/scGate
 BugReports: https://github.com/carmonalab/scGate/issues
 License: GPL-3
 Encoding: UTF-8
 LazyData: true
-RoxygenNote: 7.3.2
+Config/roxygen2/version: 8.1.1
 NeedsCompilation: no
-Packaged: 2025-07-23 09:44:45 UTC; massimo
+Packaged: 2026-11-27 13:55:14 UTC; massimo
 Author: Massimo Andreatta [aut, cre] (ORCID:
     <https://orcid.org/0000-0002-8036-2647>),
   Ariel Berenstein [aut] (ORCID: <https://orcid.org/0000-0001-8540-5389>),
@@ -43,4 +43,4 @@ Author: Massimo Andreatta [aut, cre] (ORCID:
   Santiago Carmona [aut] (ORCID: <https://orcid.org/0000-0002-2495-0671>)
 Maintainer: Massimo Andreatta <massimo.andreatta@unige.ch>
 Repository: CRAN
-Date/Publication: 2025-07-23 10:50:02 UTC
+Date/Publication: 2026-11-27 14:20:02 UTC

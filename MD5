@@ -1,12 +1,12 @@
-68ee40560af606c234b08fe0eab59100 *DESCRIPTION
-f39cf88323dd3d79eac8814ed2def867 *NAMESPACE
-e694467f004543ccf8fb46ce97a19724 *R/main.R
-a0413461d9940d703b81bf2ff0735c13 *R/utils.R
-fa8b64f2ef5327e36039bd86f08d44d6 *build/vignette.rds
+622604024b9f73250563cd17d73a1c9b *DESCRIPTION
+55a544e0d8a03ff0a7e4c6c271ec1e91 *NAMESPACE
+40dc62074b956ccaf8e76ab484acd896 *R/main.R
+e8effe248af1ad33a313189f90fa835f *R/utils.R
+b65c95de65139d624d8c3fc3c6835c63 *build/vignette.rds
 0e09fe39b7fb5d92f4d0549e2e5d96b5 *data/genes.blacklist.default.RData
 4f61eb61534e4aa17cdf6840e65a5a6b *data/query.seurat.rda
 850a6fc0af8248addfb5206f9bcee44d *inst/CITATION
-465822823321135b6a7fd37684d9f969 *inst/NEWS.Rd
+bfca97bb1633741832408e3fe280bb94 *inst/NEWS.Rd
 f761de88bd77e0966667dd2d9ed89f6f *inst/doc/make.index.Rmd
 54ca929bef3a4acf26f46bd4f076f03f *inst/doc/make.index.html
 414fc7cd30fd7362109583f38c0926ce *man/combine_scGate_multiclass.Rd
@@ -18,7 +18,7 @@ a6b6b54a985b87c0b221e1ac74ba2ba6 *man/load_scGate_model.Rd
 0baa5cfd4b2ecfc9f34d33a501d93df8 *man/performance.metrics.Rd
 19a1ff6ad4cb57b9510364486556f1aa *man/plot_UCell_scores.Rd
 4a1a7a3cb8186fdc6410445b18a9ea91 *man/plot_levels.Rd
-5bc1aadedc94e3b1e3f4f497a816f948 *man/plot_tree.Rd
+e4c321d00808874d468b8d2fd7966bfc *man/plot_tree.Rd
 13676acf05efc7889b5720177c55c7e9 *man/query.seurat.Rd
 36f4b1077b4d2f64ca10126d311fd513 *man/scGate.Rd
 7bc0897b1d34a09a844bae909db13e8c *man/test_my_model.Rd

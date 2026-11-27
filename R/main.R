@@ -152,8 +152,10 @@ scGate <- function(data,
   }
   
   #With single model, make a list of one element
+  single.model <- FALSE
   if (!inherits(model, "list")) {
     model <- list("Target" = model)
+    single.model <- TRUE
     # also if single model is provided do not run return.CellOntology
     return.CellOntology <- FALSE
   }
@@ -201,10 +203,13 @@ scGate <- function(data,
   data <- AddMetaData(data, preds.comb)
   Idents(data) <- colnames(preds.comb)[1]
   
-  #Combine results from multiple model into single cell type annotation 
-  data <- combine_scGate_multiclass(data, prefix=paste0(output.col.name,"_"),
-                            scGate_classes = names(model), multi.asNA = multi.asNA,
-                            min_cells=1, out_column = "scGate_multi")
+  #Combine results from multiple model into single cell type annotation
+  #(not for a single model, to avoid overwriting existing multi-class annotations)
+  if (!single.model) {
+    data <- combine_scGate_multiclass(data, prefix=paste0(output.col.name,"_"),
+                              scGate_classes = names(model), multi.asNA = multi.asNA,
+                              min_cells=1, out_column = "scGate_multi")
+  }
   
   # Add CellOntology name and id if specificed
   if(return.CellOntology){
@@ -226,7 +231,7 @@ scGate <- function(data,
     data@meta.data[,cn] <- NULL
     
     if (save.levels) {
-      for (l in unique(model[[1]]$levels)) {
+      for (l in unique(tolower(trimws(model[[1]]$levels)))) {
         cn <- paste0(output.col.name, "_Target.",l)
         data@meta.data[,paste0(output.col.name,".",l)] <- data@meta.data[,cn]
         data@meta.data[,cn] <- NULL
@@ -239,107 +244,90 @@ scGate <- function(data,
 
 #' Plot model tree
 #'
-#' View scGate model as a decision tree (require ggparty package)
+#' View scGate model as a decision tree
 #'
 #' @param model A scGate model to be visualized
-#' @param box.size Box size
-#' @param edge.text.size Edge text size
-#' @return A plot of the model as a decision tree. At each level, green boxes
+#' @param box.size Font size (in points) of the text in the node boxes
+#' @param edge.text.size Size of the edge labels (in mm, as in \code{geom_text})
+#' @return A ggplot of the model as a decision tree. At each level, green boxes
 #'     indicate the 'positive' (accepted) cell types, red boxed indicate the
 #'     'negative' cell types (filtered out). The final Pure population is the
 #'     bottom right subset in the tree.
 #' @import colorspace
 #' @examples
-#' library(ggparty)
 #' models <- get_scGateDB()
 #' plot_tree(models$human$generic$Tcell)
 #' @export
 
-
 plot_tree <- function(model, box.size = 8, edge.text.size = 4) {
   
-  if (!requireNamespace('ggparty', quietly = TRUE)) {  #check whether ggparty is available
-    stop("Please install and load package 'ggparty'")
-  }
-  nlev <- length(unique(model$levels))
+  lev <- tolower(model$levels)
+  nlev <- length(unique(lev))
   if(nlev <= 1){
     stop("your model must contain at least two levels to be ploted as a tree")
   }
-  #restructure data for visualization
-  level.list <- list()
+  
+  #Signatures by level
+  pos.annot <- neg.annot <- character(nlev)
   for (i in 1:nlev) {
-    level.list[[i]] <- list()
-    sub <- subset(model, tolower(model$levels)==paste0("level",i))
-    
-    level.list[[i]][["positive"]] <- sub[sub$use_as=="positive","name"]
-    level.list[[i]][["negative"]] <- sub[sub$use_as=="negative","name"]
+    sub <- model[lev == paste0("level",i), , drop=FALSE]
+    pos.annot[i] <- paste0(sub[tolower(sub$use_as)=="positive","name"], collapse = "\n")
+    neg.annot[i] <- paste0(sub[tolower(sub$use_as)=="negative","name"], collapse = "\n")
   }
   
-  #Initialize dataframe for tree
-  df <- data.frame(matrix(ncol=nlev+1, nrow=nlev+1, data = 0))
-  colnames(df) <- c(paste0("Level_", 1:nlev), "Pure")
+  #Layout: the 'positive' branch runs diagonally to the bottom right,
+  # 'negative' leaves hang directly below the node they split from.
+  #Node k=0 is the root; nodes k=1..nlev are the positive nodes of each level.
+  #Vertical spacing (in units of text lines) adapts to the size of the boxes
+  #sharing a column: positive node k-1 and negative leaf k
+  n.lines <- function(x) lengths(strsplit(x, "\n", fixed = TRUE))
+  pos.h <- c(1, pmax(n.lines(pos.annot), 1))   #includes root
+  neg.h <- pmax(n.lines(neg.annot), 1)
+  gap <- pmax((pos.h[1:nlev] + neg.h)/2 + 2, 4)
+  ypos <- c(0, -cumsum(gap))
   
-  for (i in 2:nlev) {
-    for (j in 1:(i-1)) {
-      df[i,j] <- 1   
-    }
-  }
-  df[nlev+1,] <- 1
+  nodes <- rbind(
+    data.frame(x = 0, y = 0, info = "Root", class = "Root"),
+    data.frame(x = 1:nlev, y = ypos[-1], info = pos.annot, class = "Positive"),
+    data.frame(x = 0:(nlev-1), y = ypos[-1], info = neg.annot, class = "Negative")
+  )
   
-  ##Construct tree structure
-  pn <- list()
-  #bottom level
+  edges <- rbind(
+    data.frame(x = 0:(nlev-1), y = ypos[1:nlev],
+               xend = 1:nlev, yend = ypos[-1], label = "Positive",
+               h.from = pos.h[1:nlev], h.to = pos.h[-1]),
+    data.frame(x = 0:(nlev-1), y = ypos[1:nlev],
+               xend = 0:(nlev-1), yend = ypos[-1], label = "Negative",
+               h.from = pos.h[1:nlev], h.to = neg.h)
+  )
+  #edge labels are centered on the visible part of the edge (between boxes),
+  #and placed outside: left of 'negative', right of 'positive' edges
+  edges$ymid <- ((edges$y - edges$h.from/2) + (edges$yend + edges$h.to/2))/2
+  frac <- (edges$ymid - edges$y)/(edges$yend - edges$y)
+  edges$xmid <- edges$x + frac*(edges$xend - edges$x) +
+    ifelse(edges$label=="Positive", 0.05, -0.05)
+  edges$hjust <- ifelse(edges$label=="Positive", 0, 1)
   
-  pn[[nlev]] <- partykit::partynode(nlev+1,
-                          split = partykit::partysplit(nlev, index=1:2, breaks = 0),
-                          kids = list(partykit::partynode(nlev+2),
-                                      partykit::partynode(nlev+3))) 
+  bottom.pad <- max(pos.h[nlev+1], neg.h[nlev])/2 + 1
   
-  for (i in (nlev-1):1) {
-    pn[[i]] <- partykit::partynode(i,
-                         split = partykit::partysplit(i, index=1:2, breaks=0),
-                         kids = list(partykit::partynode(i+1),
-                                     pn[[i+1]]))
-  }
+  palette <- c(Negative = "#f60a0a", Positive = "#00ae60", Root = "black")
   
-  #first element in list has complete structure
-  py <- partykit::party(pn[[1]], df)
-  
-  
-  sign.annot <- vector(length=2*nlev+1)
-  is.pos <- vector(length=2*nlev+1)
-  sign.annot[1] <- "Root"
-  is.pos[1] <- NA
-  
-  for (i in 1:nlev) {
-    sign.annot[2*i] <- paste0(level.list[[i]]$negative, collapse = "\n")
-    sign.annot[2*i+1] <- paste0(level.list[[i]]$positive, collapse = "\n")
-    
-    is.pos[2*i] <- "Negative"
-    is.pos[2*i+1] <- "Positive"
-  }
-  
-  gg <- ggparty::ggparty(py)
-  gg$data$info <- sign.annot
-  gg$data$p.value <- is.pos
-  
-  
-  gg$data$breaks_label[grep("<=", gg$data$breaks_label)] <- "Negative"
-  gg$data$breaks_label[grep(">", gg$data$breaks_label)] <- "Positive"
-  
-  gg <- gg + ggparty::geom_edge() +
-    ggparty::geom_edge_label(size = edge.text.size) +
-    ggparty::geom_node_label(ids = "inner",
-                    mapping = aes(col = .data$p.value),
-                    line_list = list(aes(label= .data$info)),
-                    line_gpar = list(list(size = box.size)))  +
-    ggparty::geom_node_label(ids = "terminal",
-                    mapping = aes(col = .data$p.value),
-                    nudge_y=0.01,
-                    line_list = list(aes(label= .data$info)),
-                    line_gpar = list(list(size = box.size))) +
-    scale_color_manual(values=c("#f60a0a", "#00ae60")) +
-    theme(legend.position = "none", plot.margin = unit(c(1,1,1,1), "cm")) 
+  gg <- ggplot() +
+    geom_segment(data = edges,
+                 aes(x = .data$x, y = .data$y, xend = .data$xend, yend = .data$yend),
+                 colour = "grey40") +
+    geom_text(data = edges,
+              aes(x = .data$xmid, y = .data$ymid, label = .data$label,
+                  hjust = .data$hjust),
+              size = edge.text.size, colour = "grey30", fontface = "italic") +
+    geom_label(data = nodes,
+               aes(x = .data$x, y = .data$y, label = .data$info, colour = .data$class),
+               size = box.size / .pt, fill = "white") +
+    scale_colour_manual(values = palette) +
+    scale_x_continuous(expand = expansion(add = 0.6)) +
+    scale_y_continuous(expand = expansion(add = c(bottom.pad, 1.5))) +
+    theme_void() +
+    theme(legend.position = "none", plot.margin = unit(c(1,1,1,1), "cm"))
   
   return(gg)
 }
@@ -415,12 +403,12 @@ get_scGateDB <- function(destination = tempdir(),
     #for some reason GitHub remove the 'v' from repo name after unzipping
     repo.name.v <- sprintf("scGate_models-%s", gsub("^v","",version, perl=TRUE)) 
   }
-  destination <- normalizePath(destination, winslash = "/")
-  repo_path = file.path(destination,repo.name)
+  destination <- normalizePath(destination, winslash = "/", mustWork = FALSE)
+  #path of the unzipped repo (GitHub drops the 'v' of version tags)
   repo_path.v = file.path(destination,repo.name.v)
   temp <- tempfile()
   
-  if(!dir.exists(repo_path)){
+  if(!dir.exists(repo_path.v)){
     if(!dir.exists(destination)) {
       dir.create(destination)
     }
@@ -429,7 +417,7 @@ get_scGateDB <- function(destination = tempdir(),
     unlink(temp)
   }else if(force_update){
     download.file(repo_url_zip,temp)
-    system(sprintf("rm -r %s",repo_path))  # this ensure that db would be completely overwritten and old model will not persist. 
+    unlink(repo_path.v, recursive = TRUE)  # this ensure that db would be completely overwritten and old model will not persist.
     unzip(temp,exdir = destination, overwrite = force_update)
     unlink(temp)
   }else{
@@ -454,9 +442,9 @@ get_scGateDB <- function(destination = tempdir(),
     } else if (length(sub)==2) {
       if(verbose) message(paste("loading ",model_path))
       model_db[[sub[1]]][[sub[2]]] <- load.model.helper(model_path,verbose=verbose)
-    } else if (length(sub)==2) {
+    } else if (length(sub)==3) {
       if(verbose) message(paste("loading ",model_path))
-      model_db[[sub[1]]][[sub[2]]][[sub[[3]]]] <- load.model.helper(model_path,verbose=verbose)
+      model_db[[sub[1]]][[sub[2]]][[sub[3]]] <- load.model.helper(model_path,verbose=verbose)
     } else {
       message(sprintf("Warning: max depth for scGate models is 3. Skipping folder %s", model_path))
     } 
@@ -491,17 +479,17 @@ performance.metrics <- function(actual,pred,return_contingency=FALSE){
   #sqrt_ <- sqrt((tp + fp)*(tp+fn)*(tn+fp)*(tn+fn))
   sqrt_ <- exp(0.5* sum(log(c(tp+fp, tp+fn, tn+fp, tn+fn))) )
   MCC <- (tp*tn - fp*fn) / sqrt_
-  
-  
-  if(!return_contingency){  
-    res.Summary <- c(PREC,REC,MCC); names(res.Summary) <- c("PREC","REC","MCC")
+
+  res.Summary <- c(PREC,REC,MCC); names(res.Summary) <- c("PREC","REC","MCC")
+
+  if(!return_contingency){
     return(res.Summary)
   }else{
     ct <- table(actual,pred)
     ## ordering contingency table, but avoiding errors when all predictions (or all actual cells) are equals
-    nam.act <- unique(actual)%>%sort(decreasing = TRUE)%>%as.character()  # 
+    nam.act <- unique(actual)%>%sort(decreasing = TRUE)%>%as.character()  #
     nam.pred <- unique(pred)%>%sort(decreasing = TRUE)%>%as.character()
-    ct <- ct[nam.act,nam.pred]  
+    ct <- ct[nam.act,nam.pred, drop=FALSE]
     return(list('counting' = ct,
                 'summary' = res.Summary ))
   }
@@ -730,7 +718,9 @@ plot_UCell_scores <- function(obj, model, overlay=5, pos.thr=0.2,
   
   u_cols <- grep('_UCell', colnames(obj@meta.data), value = TRUE)
   
-  levs <- unique(model$levels)
+  model.levels <- tolower(trimws(model$levels))
+  levs <- unique(model.levels)
+  levs <- levs[order(suppressWarnings(as.integer(sub("^level", "", levs))))]
   pll <- list()
   
   palette <- c("#00fd0c","#f4340e")
@@ -749,7 +739,7 @@ plot_UCell_scores <- function(obj, model, overlay=5, pos.thr=0.2,
     
     lev.name <- levs[l]
     
-    sigs <- model[model$levels == lev.name, c("use_as","name")]
+    sigs <- model[model.levels == lev.name, c("use_as","name")]
     
     col <- sprintf("%s_UCell", sigs$name)
     col <- col[col %in% u_cols]
@@ -768,7 +758,7 @@ plot_UCell_scores <- function(obj, model, overlay=5, pos.thr=0.2,
     colnames(to.plot) <- c("Signature","Score")
     
     to.plot$Class <- "Positive"
-    to.plot$Class[to.plot$Signature %in% sigs[sigs$use_as =="negative","name"]] <- "Negative"
+    to.plot$Class[to.plot$Signature %in% sigs[tolower(sigs$use_as)=="negative","name"]] <- "Negative"
     
     #vertical lines (thresholds)
     to.plot$Thr <- NA
@@ -868,7 +858,7 @@ get_testing_data <- function(version = 'hsa.latest', destination = tempdir()){
     dir.create(data.folder,recursive = TRUE)
   }
   if(version == 'hsa.latest'){
-    testing.data.url = "https://figshare.com/ndownloader/files/56482271"
+    testing.data.url = "https://ndownloader.figshare.com/files/56482271"
     testing.data.path = file.path(data.folder,"testing.dataset.2k.rds")
   }
   if(!file.exists(testing.data.path)){
@@ -923,7 +913,7 @@ combine_scGate_multiclass <- function(obj,
     cols <- paste0(prefix, scGate_classes)
     cols <- cols[cols %in% colnames(obj@meta.data)]
   }
-  if (is.null(cols)) {
+  if (length(cols) == 0) {
     stop("Could not find scGate annotations in this object metadata.")
   }
   
